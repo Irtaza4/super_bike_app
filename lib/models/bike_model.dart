@@ -5,18 +5,24 @@ class BikeColorOption {
   final String name;
   final Color color;
 
-  /// When true, renders the bike's original studio finish without tinting.
-  final bool isOriginal;
-
-  /// Optional opacity (0..1) for the paint finish tint overlay.
-  final double tintStrength;
+  /// Null means the bike's original studio PNG; otherwise suffix for its
+  /// fairing-only recolored variant PNG in `assets/images/variants/`.
+  final String? variantSuffix;
 
   const BikeColorOption({
     required this.name,
     required this.color,
-    this.isOriginal = false,
-    this.tintStrength = 0.55,
+    this.variantSuffix,
   });
+
+  bool get isOriginal => variantSuffix == null;
+
+  String resolveAssetPath(String baseAssetPath) {
+    if (variantSuffix == null) return baseAssetPath;
+    // e.g. assets/images/bike_ninja_green.png -> assets/images/variants/bike_ninja_green_navy.png
+    final fileName = baseAssetPath.split('/').last.replaceAll('.png', '');
+    return 'assets/images/variants/${fileName}_$variantSuffix.png';
+  }
 }
 
 class BikeModel {
@@ -67,22 +73,21 @@ const List<BikeColorOption> defaultColorOptions = [
   BikeColorOption(
     name: 'Midnight Navy',
     color: AppColors.swatchNavy,
-    tintStrength: 0.62,
+    variantSuffix: 'navy',
   ),
   BikeColorOption(
     name: 'Original Finish',
     color: AppColors.swatchBlack,
-    isOriginal: true,
   ),
   BikeColorOption(
     name: 'Metallic Grey',
     color: AppColors.swatchGrey,
-    tintStrength: 0.58,
+    variantSuffix: 'grey',
   ),
   BikeColorOption(
     name: 'Copper Bronze',
     color: AppColors.swatchBronze,
-    tintStrength: 0.62,
+    variantSuffix: 'bronze',
   ),
 ];
 

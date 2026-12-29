@@ -142,9 +142,7 @@ class _SpecsDetailsScreenState extends State<SpecsDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final selectedOption = widget.bike.colorOptions[_selectedColorIndex];
-    final targetTintColor = selectedOption.isOriginal
-        ? Colors.transparent
-        : selectedOption.color.withValues(alpha: selectedOption.tintStrength);
+    final activeAsset = selectedOption.resolveAssetPath(widget.bike.imageAsset);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
@@ -211,29 +209,18 @@ class _SpecsDetailsScreenState extends State<SpecsDetailsScreen> {
                         ),
                       ),
                     ),
-                    // Same bike, smooth paint-color shift without swapping the motorcycle model
+                    // Same bike, smooth crossfade to fairing-only recolored variant PNG
+                    // (silencer, brake discs, wheels, tires, and background stay 100% untouched)
                     Hero(
                       tag: widget.heroTag ?? 'bike-${widget.bike.id}',
                       flightShuttleBuilder: bikeHeroFlightShuttle,
-                      child: TweenAnimationBuilder<Color?>(
-                        duration: const Duration(milliseconds: 340),
-                        curve: Curves.easeInOut,
-                        tween: ColorTween(end: targetTintColor),
-                        builder: (context, animatedColor, child) {
-                          if (animatedColor == null ||
-                              animatedColor.a < 0.01) {
-                            return child!;
-                          }
-                          return ColorFiltered(
-                            colorFilter: ColorFilter.mode(
-                              animatedColor,
-                              BlendMode.color,
-                            ),
-                            child: child,
-                          );
-                        },
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 280),
+                        switchInCurve: Curves.easeOut,
+                        switchOutCurve: Curves.easeIn,
                         child: Image.asset(
-                          widget.bike.imageAsset,
+                          activeAsset,
+                          key: ValueKey(activeAsset),
                           fit: BoxFit.contain,
                           width: double.infinity,
                         ),
