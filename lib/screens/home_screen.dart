@@ -4,119 +4,190 @@ import '../theme/app_theme.dart';
 import '../widgets/bike_motion_effects.dart';
 import 'see_all_bikes_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final Set<String> favoriteIds;
+  final int reservationCount;
   final ValueChanged<String> onToggleFavorite;
   final ValueChanged<BikeModel> onOpenSpecs;
   final void Function(String title, BikeCatalogFilter filter) onOpenSeeAll;
+  final VoidCallback onOpenGarage;
 
   const HomeScreen({
     super.key,
     required this.favoriteIds,
+    required this.reservationCount,
     required this.onToggleFavorite,
     required this.onOpenSpecs,
     required this.onOpenSeeAll,
+    required this.onOpenGarage,
   });
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _entranceController;
+  late final Animation<double> _headerAnim;
+  late final Animation<double> _popularHeaderAnim;
+  late final Animation<double> _popularCardsAnim;
+  late final Animation<double> _newModelsHeaderAnim;
+  late final Animation<double> _newModelsCardsAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 820),
+    );
+
+    _headerAnim = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0.0, 0.42, curve: Curves.easeOutCubic),
+    );
+    _popularHeaderAnim = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0.12, 0.54, curve: Curves.easeOutCubic),
+    );
+    _popularCardsAnim = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0.20, 0.72, curve: Curves.easeOutQuart),
+    );
+    _newModelsHeaderAnim = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0.36, 0.78, curve: Curves.easeOutCubic),
+    );
+    _newModelsCardsAnim = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0.46, 1.0, curve: Curves.easeOutCubic),
+    );
+
+    _entranceController.forward();
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final popularBikes = mockBikes.where((b) => b.isPopular).toList();
     final newModels = mockBikes.where((b) => b.isNewModel).toList();
 
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header: Location + Notification Bell
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.04),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.location_on_outlined,
-                        color: AppColors.darkText,
-                        size: 21,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+    return AnimatedBuilder(
+      animation: _entranceController,
+      builder: (context, _) {
+        return SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header: Location + Notification/Garage Bell
+              Opacity(
+                opacity: _headerAnim.value.clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset(0, (1.0 - _headerAnim.value) * -14),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Location',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.secondaryText,
-                          ),
+                        Row(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color:
+                                        Colors.black.withValues(alpha: 0.04),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.location_on_outlined,
+                                color: AppColors.darkText,
+                                size: 21,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            const Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Location',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.secondaryText,
+                                  ),
+                                ),
+                                SizedBox(height: 1),
+                                Text(
+                                  'New York',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.darkText,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                        SizedBox(height: 1),
-                        Text(
-                          'New York',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.darkText,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                // Notification button with red indicator dot
-                GestureDetector(
-                  onTap: () => onOpenSpecs(featuredHeroBike),
-                  child: Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        const Icon(
-                          Icons.notifications_none_rounded,
-                          color: AppColors.darkText,
-                          size: 22,
-                        ),
-                        Positioned(
-                          top: 12,
-                          right: 13,
+                        // Notification / Reservations button
+                        GestureDetector(
+                          onTap: widget.reservationCount > 0
+                              ? widget.onOpenGarage
+                              : () => widget.onOpenSpecs(featuredHeroBike),
                           child: Container(
-                            width: 7,
-                            height: 7,
-                            decoration: const BoxDecoration(
-                              color: AppColors.notificationDot,
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
                               shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.04),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.notifications_none_rounded,
+                                  color: AppColors.darkText,
+                                  size: 22,
+                                ),
+                                Positioned(
+                                  top: 11,
+                                  right: 12,
+                                  child: Container(
+                                    width: widget.reservationCount > 0 ? 9 : 7,
+                                    height: widget.reservationCount > 0 ? 9 : 7,
+                                    decoration: BoxDecoration(
+                                      color: widget.reservationCount > 0
+                                          ? AppColors.primaryBlue
+                                          : AppColors.notificationDot,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -124,121 +195,179 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
+              ),
 
-          // Section 1: Most popular
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Most popular',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.darkText,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () => onOpenSeeAll(
-                    'Most popular',
-                    BikeCatalogFilter.popular,
-                  ),
-                  child: const Text(
-                    'See all',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.darkText,
+              // Section 1: Most popular
+              Opacity(
+                opacity: _popularHeaderAnim.value.clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset((1.0 - _popularHeaderAnim.value) * 20, 0),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Most popular',
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.darkText,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => widget.onOpenSeeAll(
+                            'Most popular',
+                            BikeCatalogFilter.popular,
+                          ),
+                          child: const Text(
+                            'See all',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.darkText,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
+              ),
+              const SizedBox(height: 14),
 
-          // Horizontal carousel of popular bikes
-          SizedBox(
-            height: 248,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              itemCount: popularBikes.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 14),
-              itemBuilder: (context, index) {
-                final bike = popularBikes[index];
-                final isFav = favoriteIds.contains(bike.id);
-                return _PopularBikeCard(
-                  bike: bike,
-                  isFavorite: isFav,
-                  onToggleFavorite: () => onToggleFavorite(bike.id),
-                  onTap: () => onOpenSpecs(bike),
-                );
-              },
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
-          // Section 2: New models
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'New models',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.darkText,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                GestureDetector(
-                  onTap: () => onOpenSeeAll(
-                    'New models',
-                    BikeCatalogFilter.newModels,
-                  ),
-                  child: const Text(
-                    'See all',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.darkText,
+              // Horizontal carousel of popular bikes (glides in smoothly from right)
+              Opacity(
+                opacity: _popularCardsAnim.value.clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset((1.0 - _popularCardsAnim.value) * 44, 0),
+                  child: SizedBox(
+                    height: 248,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      itemCount: popularBikes.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 14),
+                      itemBuilder: (context, index) {
+                        final bike = popularBikes[index];
+                        final isFav = widget.favoriteIds.contains(bike.id);
+                        return _PopularBikeCard(
+                          bike: bike,
+                          isFavorite: isFav,
+                          onToggleFavorite: () =>
+                              widget.onToggleFavorite(bike.id),
+                          onTap: () => widget.onOpenSpecs(bike),
+                        );
+                      },
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
+              ),
 
-          // Vertical list of new model cards
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(
-              children: newModels.map((bike) {
-                final isFav = favoriteIds.contains(bike.id);
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: _NewModelBikeCard(
-                    bike: bike,
-                    isFavorite: isFav,
-                    onToggleFavorite: () => onToggleFavorite(bike.id),
-                    onTap: () => onOpenSpecs(bike),
+              const SizedBox(height: 24),
+
+              // Section 2: New models
+              Opacity(
+                opacity: _newModelsHeaderAnim.value.clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset(0, (1.0 - _newModelsHeaderAnim.value) * 16),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'New models',
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.darkText,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => widget.onOpenSeeAll(
+                            'New models',
+                            BikeCatalogFilter.newModels,
+                          ),
+                          child: const Text(
+                            'See all',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.darkText,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                );
-              }).toList(),
-            ),
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Vertical list of new model cards (stagger smoothly upward)
+              Opacity(
+                opacity: _newModelsCardsAnim.value.clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset(0, (1.0 - _newModelsCardsAnim.value) * 28),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(
+                      children: newModels.map((bike) {
+                        final isFav = widget.favoriteIds.contains(bike.id);
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: _NewModelBikeCard(
+                            bike: bike,
+                            isFavorite: isFav,
+                            onToggleFavorite: () =>
+                                widget.onToggleFavorite(bike.id),
+                            onTap: () => widget.onOpenSpecs(bike),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        );
+      },
+    );
+  }
+}
+
+class _TactileCard extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onTap;
+
+  const _TactileCard({required this.child, required this.onTap});
+
+  @override
+  State<_TactileCard> createState() => _TactileCardState();
+}
+
+class _TactileCardState extends State<_TactileCard> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) {
+        setState(() => _pressed = false);
+        widget.onTap();
+      },
+      onTapCancel: () => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.97 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        child: widget.child,
       ),
     );
   }
@@ -259,7 +388,7 @@ class _PopularBikeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return _TactileCard(
       onTap: onTap,
       child: Container(
         width: 226,
@@ -403,7 +532,7 @@ class _NewModelBikeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return _TactileCard(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),

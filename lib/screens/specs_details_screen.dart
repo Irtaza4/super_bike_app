@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/bike_model.dart';
+import '../models/reservation_model.dart';
 import '../theme/app_theme.dart';
 import '../widgets/bike_motion_effects.dart';
+import 'checkout_screen.dart';
 
 class SpecsDetailsScreen extends StatefulWidget {
   final BikeModel bike;
   final bool initialIsFavorite;
   final ValueChanged<bool>? onFavoriteChanged;
+  final ValueChanged<ReservationModel>? onReservationConfirmed;
+  final VoidCallback? onNavigateToGarage;
   final String? heroTag;
 
   const SpecsDetailsScreen({
@@ -15,6 +19,8 @@ class SpecsDetailsScreen extends StatefulWidget {
     required this.bike,
     this.initialIsFavorite = false,
     this.onFavoriteChanged,
+    this.onReservationConfirmed,
+    this.onNavigateToGarage,
     this.heroTag,
   });
 
@@ -43,99 +49,38 @@ class _SpecsDetailsScreenState extends State<SpecsDetailsScreen> {
     widget.onFavoriteChanged?.call(_isFavorite);
   }
 
-  void _showBuyNowSheet() {
-    final selectedColor = widget.bike.colorOptions[_selectedColorIndex];
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+  void _openCheckout() {
+    final selectedOption = widget.bike.colorOptions[_selectedColorIndex];
+    final activeAsset = selectedOption.resolveAssetPath(widget.bike.imageAsset);
+
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 360),
+        pageBuilder: (_, _, _) => CheckoutScreen(
+          bike: widget.bike,
+          colorOption: selectedOption,
+          activeAssetPath: activeAsset,
+          onReservationConfirmed: (res) {
+            widget.onReservationConfirmed?.call(res);
+          },
+          onNavigateToGarage: () {
+            widget.onNavigateToGarage?.call();
+          },
+        ),
+        transitionsBuilder: (_, animation, _, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.12),
+              end: Offset.zero,
+            ).animate(curved),
+            child: FadeTransition(opacity: curved, child: child),
+          );
+        },
       ),
-      builder: (context) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryBlue.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check_rounded,
-                  color: AppColors.primaryBlue,
-                  size: 30,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Reserve ${widget.bike.name}',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.darkText,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Finish: ${selectedColor.name} • ${widget.bike.formattedPrice} MSRP\nReady for pickup at New York GoFast Showroom.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  color: AppColors.secondaryText,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    ScaffoldMessenger.of(this.context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Reservation confirmed for ${widget.bike.name}!',
-                        ),
-                        behavior: SnackBarBehavior.floating,
-                        backgroundColor: AppColors.primaryBlue,
-                      ),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primaryBlue,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: const Text(
-                    'Confirm Reservation',
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 
@@ -443,7 +388,7 @@ class _SpecsDetailsScreenState extends State<SpecsDetailsScreen> {
                               child: SizedBox(
                                 height: 58,
                                 child: ElevatedButton(
-                                  onPressed: _showBuyNowSheet,
+                                  onPressed: _openCheckout,
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: AppColors.primaryBlue,
                                     foregroundColor: Colors.white,

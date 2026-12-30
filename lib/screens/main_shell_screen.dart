@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/bike_model.dart';
+import '../models/reservation_model.dart';
 import '../theme/app_theme.dart';
 import '../widgets/nav_icons.dart';
 import 'home_screen.dart';
+import 'reservation_receipt_screen.dart';
 import 'see_all_bikes_screen.dart';
 import 'specs_details_screen.dart';
 
@@ -17,6 +19,7 @@ class MainShellScreen extends StatefulWidget {
 class _MainShellScreenState extends State<MainShellScreen> {
   int _selectedIndex = 0;
   final Set<String> _favoriteIds = {'ninja-500-krt'};
+  final List<ReservationModel> _reservations = [];
 
   void _toggleFavorite(String bikeId) {
     setState(() {
@@ -26,6 +29,16 @@ class _MainShellScreenState extends State<MainShellScreen> {
         _favoriteIds.add(bikeId);
       }
     });
+  }
+
+  void _addReservation(ReservationModel reservation) {
+    setState(() {
+      _reservations.insert(0, reservation);
+    });
+  }
+
+  void _openGarageTab() {
+    setState(() => _selectedIndex = 3);
   }
 
   void _openSpecs(BikeModel bike, {String? heroTag}) {
@@ -47,6 +60,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
               }
             });
           },
+          onReservationConfirmed: _addReservation,
+          onNavigateToGarage: _openGarageTab,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           final fade = CurvedAnimation(
@@ -77,6 +92,23 @@ class _MainShellScreenState extends State<MainShellScreen> {
     );
   }
 
+  void _openReceipt(ReservationModel reservation) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReservationReceiptScreen(
+          reservation: reservation,
+          onDoneToHome: () {
+            Navigator.of(context).pop();
+            setState(() => _selectedIndex = 0);
+          },
+          onViewGarage: () {
+            Navigator.of(context).pop();
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -102,9 +134,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
               children: [
                 HomeScreen(
                   favoriteIds: _favoriteIds,
+                  reservationCount: _reservations.length,
                   onToggleFavorite: _toggleFavorite,
                   onOpenSpecs: _openSpecs,
                   onOpenSeeAll: _openSeeAll,
+                  onOpenGarage: _openGarageTab,
                 ),
                 _FavoritesTab(
                   favoriteIds: _favoriteIds,
@@ -117,11 +151,10 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   subtitle:
                       'Chat with New York GoFast dealers for test rides and quotes.',
                 ),
-                const _PlaceholderTab(
-                  icon: Icons.person_outline_rounded,
-                  title: 'Profile',
-                  subtitle:
-                      'Manage your saved bikes, showroom bookings, and rider preferences.',
+                _ProfileGarageTab(
+                  reservations: _reservations,
+                  onOpenReceipt: _openReceipt,
+                  onExploreBikes: () => setState(() => _selectedIndex = 0),
                 ),
               ],
             ),
@@ -173,6 +206,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                       iconType: NavIconType.profile,
                       label: 'Profile',
                       isSelected: _selectedIndex == 3,
+                      badgeCount: _reservations.length,
                       onTap: () => setState(() => _selectedIndex = 3),
                     ),
                   ),
@@ -190,12 +224,14 @@ class _NavItem extends StatelessWidget {
   final NavIconType iconType;
   final String label;
   final bool isSelected;
+  final int badgeCount;
   final VoidCallback onTap;
 
   const _NavItem({
     required this.iconType,
     required this.label,
     required this.isSelected,
+    this.badgeCount = 0,
     required this.onTap,
   });
 
@@ -211,12 +247,40 @@ class _NavItem extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            GoFastNavIcon(
-              type: iconType,
-              isSelected: isSelected,
-              activeColor: AppColors.primaryBlue,
-              inactiveColor: inactiveInk,
-              size: 24,
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                GoFastNavIcon(
+                  type: iconType,
+                  isSelected: isSelected,
+                  activeColor: AppColors.primaryBlue,
+                  inactiveColor: inactiveInk,
+                  size: 24,
+                ),
+                if (badgeCount > 0)
+                  Positioned(
+                    top: -4,
+                    right: -8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: const BoxDecoration(
+                        color: AppColors.primaryBlue,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '$badgeCount',
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 6),
             Text(
@@ -250,7 +314,7 @@ class _FavoritesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final favBikes =
-        mockBikes.where((bike) => favoriteIds.contains(bike.id)).toList();
+        allCatalogBikes.where((bike) => favoriteIds.contains(bike.id)).toList();
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -331,6 +395,225 @@ class _FavoritesTab extends StatelessWidget {
                             icon: const Icon(
                               Icons.favorite_rounded,
                               color: AppColors.notificationDot,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileGarageTab extends StatelessWidget {
+  final List<ReservationModel> reservations;
+  final ValueChanged<ReservationModel> onOpenReceipt;
+  final VoidCallback onExploreBikes;
+
+  const _ProfileGarageTab({
+    required this.reservations,
+    required this.onOpenReceipt,
+    required this.onExploreBikes,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'My Garage',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.darkText,
+                ),
+              ),
+              if (reservations.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Text(
+                    '${reservations.length} Reserved',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryBlue,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (reservations.isEmpty)
+            Expanded(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 68,
+                      height: 68,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.two_wheeler_rounded,
+                        size: 32,
+                        color: AppColors.primaryBlue,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'No Reserved Bikes Yet',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.darkText,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Reserve your dream superbike and your digital pass & receipt will appear here.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: AppColors.secondaryText,
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    ElevatedButton(
+                      onPressed: onExploreBikes,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primaryBlue,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 14,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: const Text(
+                        'Explore Bikes',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            Expanded(
+              child: ListView.separated(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.only(bottom: 24),
+                itemCount: reservations.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final res = reservations[index];
+                  return GestureDetector(
+                    onTap: () => onOpenReceipt(res),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(22),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 14,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 96,
+                            height: 70,
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color:
+                                  AppColors.lavenderTop.withValues(alpha: 0.5),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Image.asset(
+                              res.bikeAssetPath,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        res.referenceCode,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primaryBlue,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      res.scheduleLabel,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.secondaryText,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  res.bike.name,
+                                  style: const TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.darkText,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  '${res.colorOption.name} • View Receipt →',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.secondaryText,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
